@@ -1,0 +1,132 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+*.db
+*.sqlite
+*.sqlite3
+
+# Documentation (exclude unnecessary docs, keep only README.md)
+*_SUMMARY.md
+*_STATUS.md
+*_GUIDE.md
+*_CHECKLIST.md
+*_READY.md
+*_FEATURE.md
+AUTHENTICATION_FEATURE.md
+AWS_DEPLOYMENT_GUIDE.md
+AWS_SIMPLE_DEPLOYMENT.md
+DEPLOYMENT_STATUS.md
+DEPLOYMENT_READY.md
+GIT_DEPLOYMENT_GUIDE.md
+PRE_DEPLOYMENT_CHECKLIST.md
+QUICK_DEPLOYMENT_PLAN.md
+SESSION_SUMMARY.md
+PROJECT_SUMMARY.md
+REAL_TIME_DATA_INTEGRATION.md
+ML_MODEL_TRAINING_RESULTS.md
+IMPLEMENTATION_STATUS.md
+SAGEMAKER_TRAINING_GUIDE.md
+
+# Scripts
+init-git.ps1
+init-git.bat
+deploy-frontend.ps1
+deploy-aws.sh
+
+# Virtual Environment
+venv/
+env/
+ENV/
+env.bak/
+venv.bak/
+
+# Environment Variables
+.env
+.env.local
+.env.production.local
+.env.development.local
+.env.test.local
+
+# Node.js
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+lerna-debug.log*
+.pnpm-debug.log*
+
+# Frontend Build
+frontend/dist/
+frontend/build/
+frontend/.vite/
+frontend/.cache/
+
+# IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# AWS
+.elasticbeanstalk/
+.aws-sam/
+*.pem
+
+# Logs
+*.log
+logs/
+*.log.*
+
+# Testing
+.coverage
+htmlcov/
+.pytest_cache/
+.tox/
+.hypothesis/
+
+# Jupyter Notebook
+.ipynb_checkpoints
+
+# ML Models (optional - uncomment if models are large)
+# backend/ml/models/*.pkl
+# backend/ml/models/*.joblib
+# backend/ml/models/*.h5
+
+# Temporary files
+*.tmp
+*.temp
+.cache/
+
+# OS
+Thumbs.db
+.DS_Store
+
+# Amplify
+amplify/
+.amplify/
+
+# Elastic Beanstalk
+.elasticbeanstalk/*
+!.elasticbeanstalk/*.cfg.yml
+!.elasticbeanstalk/*.global.yml
