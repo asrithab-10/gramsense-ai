@@ -802,6 +802,72 @@ class ScenarioSimulationService:
             "is_valid": validation.is_valid
         }
     
+    def _generate_template_explanation(
+        self,
+        total_income: float,
+        water_results: Dict,
+        livelihood_results: Dict
+    ) -> str:
+        """Generate template-based explanation (fallback)"""
+        water_percentage = int(water_results['sustainability_score'] * 100)
+        explanation_parts = []
+        
+        # Income
+        explanation_parts.append(
+            f"This plan could earn ₹{total_income:.2f} lakhs in total."
+        )
+        
+        # Water
+        if water_results['sustainability_score'] > 0.9:
+            explanation_parts.append(
+                f"Water usage is excellent - only {100 - water_percentage}% used, leaving plenty for the future."
+            )
+        elif water_results['sustainability_score'] > 0.7:
+            explanation_parts.append(
+                f"Water usage is good - using {100 - water_percentage}% of available water sustainably."
+            )
+        elif water_results['sustainability_score'] > 0.5:
+            explanation_parts.append(
+                f"Water usage is moderate at {100 - water_percentage}%. Try to save more if possible."
+            )
+        else:
+            water_usage_ratio = water_results["total_consumption"] / water_results["budget"]
+            over_limit_pct = int((water_usage_ratio - 1) * 100)
+            if over_limit_pct > 0:
+                explanation_parts.append(
+                    f"⚠️ Water usage is {over_limit_pct}% over the limit. Consider crops that need less water."
+                )
+            else:
+                explanation_parts.append(
+                    f"⚠️ Water usage is high. Consider saving more water."
+                )
+        
+        # Livelihoods
+        impacts = livelihood_results["impacts"]
+        positive_impacts = []
+        negative_impacts = []
+        
+        for category, change in impacts.items():
+            simple_name = {
+                'marginal_farmers': 'small farmers',
+                'landless_laborers': 'farm workers',
+                'large_farmers': 'large farmers'
+            }.get(category, category)
+            
+            if change > 5:
+                positive_impacts.append(f"{simple_name} (+{change:.0f}%)")
+            elif change < -5:
+                negative_impacts.append(f"{simple_name} ({change:.0f}%)")
+        
+        if positive_impacts:
+            explanation_parts.append(f"This will help: {', '.join(positive_impacts)}.")
+        elif negative_impacts:
+            explanation_parts.append(f"⚠️ Income may decrease for: {', '.join(negative_impacts)}.")
+        else:
+            explanation_parts.append("Income will stay similar for all groups.")
+        
+        return " ".join(explanation_parts)
+    
     async def _generate_explanations(
         self,
         crop_predictions: List[CropPrediction],
@@ -809,9 +875,36 @@ class ScenarioSimulationService:
         livelihood_results: Dict,
         village_data: Dict
     ) -> Dict:
-        """Generate human-readable explanations"""
+        """Generate human-readable explanations using AI"""
+        from app.services.ai_explanation_service import get_ai_explanation_service
         
-        # Generate explanation text
+        # Prepare data for AI explanation
+        total_income = sum(cp.predicted_income_lakhs for cp in crop_predictions)
+        crop_list = [cp.crop_name for cp in crop_predictions]
+        village_name = village_data.get("name", "your village")
+        
+        # Get AI explanation service
+        ai_service = get_ai_explanation_service()
+        
+        # Generate AI explanation
+        try:
+            explanation_text = await ai_service.generate_explanation(
+                total_income=total_income,
+                water_sustainability_score=water_results["sustainability_score"],
+                water_consumption=water_results["total_consumption"],
+                water_budget=water_results["budget"],
+                livelihood_impacts=livelihood_results["impacts"],
+                crop_list=crop_list,
+                village_name=village_name
+            )
+        except Exception as e:
+            logger.error(f"Error generating AI explanation: {e}")
+            # Fallback to template-based explanation
+            explanation_text = self._generate_template_explanation(
+                total_income, water_results, livelihood_results
+            )
+        
+        # Calculate dynamic top factors (same as before)
         total_income = sum(cp.predicted_income_lakhs for cp in crop_predictions)
         water_status = "good" if water_results["sustainability_score"] > 0.9 else "needs attention"
         water_percentage = int(water_results['sustainability_score'] * 100)
@@ -824,18 +917,32 @@ class ScenarioSimulationService:
         )
         
         # Water explanation - avoid technical terms
+        # sustainability_score represents how sustainable the water usage is (0-1)
+        # Higher score = more sustainable = using less water relative to budget
         if water_results['sustainability_score'] > 0.9:
             explanation_parts.append(
-                f"Water usage looks good - you're using {water_percentage}% of available water, leaving enough for the future."
+                f"Water usage looks excellent - you're only using {100 - water_percentage}% of available water, leaving plenty for the future."
             )
         elif water_results['sustainability_score'] > 0.7:
             explanation_parts.append(
-                f"Water usage is okay at {water_percentage}%, but try to save more water if possible."
+                f"Water usage is good - you're using {100 - water_percentage}% of available water, which is sustainable."
+            )
+        elif water_results['sustainability_score'] > 0.5:
+            explanation_parts.append(
+                f"Water usage is moderate - you're using {100 - water_percentage}% of available water. Try to save more if possible."
             )
         else:
-            explanation_parts.append(
-                f"⚠️ This plan uses too much water ({water_percentage}% over limit). Consider growing crops that need less water."
-            )
+            # Calculate how much over the limit
+            water_usage_ratio = water_results["total_consumption"] / water_results["budget"]
+            over_limit_pct = int((water_usage_ratio - 1) * 100)
+            if over_limit_pct > 0:
+                explanation_parts.append(
+                    f"⚠️ This plan uses too much water - {over_limit_pct}% over the limit. Consider growing crops that need less water."
+                )
+            else:
+                explanation_parts.append(
+                    f"⚠️ Water usage is high - you're using {100 - water_percentage}% of available water. Consider saving more water."
+                )
         
         # Livelihood impact summary - who benefits
         impacts = livelihood_results["impacts"]
@@ -871,8 +978,7 @@ class ScenarioSimulationService:
         
         explanation_text = " ".join(explanation_parts)
         
-        # Calculate dynamic top factors based on actual scenario data
-        # 1. Crop diversity - Shannon diversity index
+        # Calculate dynamic top factors (same as before)
         total_area = sum(cp.area_hectares for cp in crop_predictions)
         crop_diversity = 0.0
         if total_area > 0:

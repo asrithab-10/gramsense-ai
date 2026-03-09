@@ -68,6 +68,17 @@ class CropAllocationResponse(BaseModel):
         from_attributes = True
 
 
+class VillageInfo(BaseModel):
+    """Village information for scenario response."""
+    id: str
+    name: str
+    state: str
+    district: str
+    
+    class Config:
+        from_attributes = True
+
+
 class ScenarioResponse(BaseModel):
     """Schema for scenario response."""
     id: str
@@ -78,6 +89,7 @@ class ScenarioResponse(BaseModel):
     season: Season
     year: int
     status: ScenarioStatus
+    village: Optional[VillageInfo] = None
     
     # Predictions
     total_water_consumption_ml: Optional[float]

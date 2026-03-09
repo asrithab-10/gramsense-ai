@@ -13,6 +13,12 @@ interface Scenario {
   gini_coefficient: number
   is_water_warning?: boolean
   explanation_text?: string
+  village?: {
+    id: string
+    name: string
+    state: string
+    district: string
+  }
   top_factors?: Array<{
     factor: string
     importance: number
@@ -63,7 +69,6 @@ export default function ScenarioResults() {
     setSubmitting(true)
     try {
       await scenariosService.submitForApproval(id)
-      // Refresh scenario data to get updated status
       const data = await scenariosService.get(id)
       setScenario(data as any)
       alert('Scenario submitted for approval successfully!')
@@ -71,13 +76,11 @@ export default function ScenarioResults() {
       console.error('Failed to submit scenario:', err)
       const errorDetail = err.response?.data?.detail || 'Failed to submit scenario for approval'
       
-      // Check if scenario was actually submitted despite the error
       try {
         const data = await scenariosService.get(id)
         setScenario(data as any)
         
         if (data.status === 'pending_approval') {
-          // Submission actually succeeded!
           alert('Scenario submitted for approval successfully!')
         } else if (errorDetail.includes('Only draft scenarios can be submitted')) {
           alert('This scenario has already been submitted for approval.')
@@ -85,7 +88,6 @@ export default function ScenarioResults() {
           alert(errorDetail)
         }
       } catch {
-        // If we can't refresh, show the original error
         alert(errorDetail)
       }
     } finally {
@@ -95,7 +97,7 @@ export default function ScenarioResults() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-64">
+      <div className="flex justify-center items-center h-64">
         <div className="text-gray-600">Loading scenario results...</div>
       </div>
     )
@@ -109,12 +111,21 @@ export default function ScenarioResults() {
     )
   }
 
+  const isSimulated = scenario.water_sustainability_score != null
+
   return (
     <div>
       <div className="flex justify-between items-center mb-6">
-        <h2 className="text-3xl font-bold text-gray-900">
-          {scenario.name || 'Scenario Results'}
-        </h2>
+        <div>
+          <h2 className="text-3xl font-bold text-gray-900">
+            {scenario.name || 'Scenario Results'}
+          </h2>
+          {scenario.village && (
+            <p className="text-gray-600 mt-1">
+              {scenario.village.name}, {scenario.village.district}, {scenario.village.state}
+            </p>
+          )}
+        </div>
         <span className={`px-3 py-1 rounded-full text-sm font-medium ${
           scenario.status === 'draft' ? 'bg-gray-200 text-gray-700' :
           scenario.status === 'approved' ? 'bg-green-200 text-green-700' :
@@ -123,9 +134,14 @@ export default function ScenarioResults() {
           {scenario.status}
         </span>
       </div>
+
+      {!isSimulated && (
+        <div className="bg-yellow-50 border border-yellow-200 text-yellow-800 px-4 py-3 rounded mb-6">
+          ⚠️ This scenario has not been simulated yet. Predictions and metrics are not available.
+        </div>
+      )}
       
       <div className="space-y-6">
-        {/* Summary Cards */}
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
           <div className="bg-white rounded-lg shadow p-4">
             <div className="text-sm text-gray-500 mb-1">Total Net Income</div>
@@ -137,13 +153,13 @@ export default function ScenarioResults() {
           <div className="bg-white rounded-lg shadow p-4">
             <div className="text-sm text-gray-500 mb-1">Water Sustainability</div>
             <div className="text-2xl font-bold text-blue-600">
-              {(scenario.water_sustainability_score * 100).toFixed(0)}%
+              {scenario.water_sustainability_score != null ? (scenario.water_sustainability_score * 100).toFixed(0) + '%' : 'N/A'}
             </div>
           </div>
           <div className="bg-white rounded-lg shadow p-4">
             <div className="text-sm text-gray-500 mb-1">Gini Coefficient</div>
             <div className="text-2xl font-bold text-yellow-600">
-              {scenario.gini_coefficient?.toFixed(2) || 'N/A'}
+              {scenario.gini_coefficient != null ? scenario.gini_coefficient.toFixed(2) : 'N/A'}
             </div>
           </div>
           <div className="bg-white rounded-lg shadow p-4">
@@ -154,7 +170,6 @@ export default function ScenarioResults() {
           </div>
         </div>
 
-        {/* Crop Predictions */}
         {scenario.crop_allocations && scenario.crop_allocations.length > 0 && (
           <div className="bg-white rounded-lg shadow">
             <div className="px-6 py-4 border-b">
@@ -179,7 +194,6 @@ export default function ScenarioResults() {
           </div>
         )}
 
-        {/* Livelihood Impacts */}
         {scenario.livelihood_impacts && (
           <div className="bg-white rounded-lg shadow">
             <div className="px-6 py-4 border-b">
@@ -213,7 +227,6 @@ export default function ScenarioResults() {
           </div>
         )}
 
-        {/* AI Explanation */}
         {scenario.explanation_text && (
           <div className="bg-white rounded-lg shadow">
             <div className="px-6 py-4 border-b">
@@ -256,7 +269,6 @@ export default function ScenarioResults() {
           </div>
         )}
 
-        {/* Actions */}
         <div className="flex space-x-4">
           {scenario.status === 'draft' && (
             <button 

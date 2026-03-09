@@ -316,39 +316,70 @@ class WaterBudgetCalculator:
         end_date: date
     ) -> Dict[str, Any]:
         """
-        Fetch rainfall data for date range
+        Fetch rainfall data from Open-Meteo API
         
         Returns:
             Dictionary with total_rainfall_mm and last_update
         """
-        result = await self.db.execute(
-            select(
-                func.sum(WeatherData.rainfall_mm).label('total_rainfall'),
-                func.max(WeatherData.date).label('last_date')
-            )
-            .where(
-                WeatherData.village_id == village_id,
-                WeatherData.date >= start_date,
-                WeatherData.date <= end_date,
-                WeatherData.rainfall_mm.isnot(None)
-            )
-        )
-        row = result.first()
+        from app.services.weather_service import WeatherService
         
-        if not row or row.total_rainfall is None:
-            # No data found - use historical average or raise error
-            logger.warning(f"No rainfall data found for {village_id} between {start_date} and {end_date}")
-            # For MVP, we'll use a conservative estimate
-            total_rainfall = 0.0
-            last_update = None
-        else:
-            total_rainfall = float(row.total_rainfall)
-            last_update = row.last_date
+        # Get village to find district
+        village = await self._get_village(village_id)
         
-        return {
-            'total_rainfall_mm': total_rainfall,
-            'last_update': last_update
-        }
+        # Initialize weather service
+        weather_service = WeatherService()
+        
+        try:
+            # Fetch historical weather data from Open-Meteo API
+            weather_data = await weather_service.get_historical_weather(
+                district=village.district,
+                start_date=start_date.isoformat(),
+                end_date=end_date.isoformat()
+            )
+            
+            # Calculate total rainfall
+            total_rainfall = sum(w.rainfall for w in weather_data)
+            last_update = end_date if weather_data else None
+            
+            logger.info(f"Fetched rainfall data from Open-Meteo API for {village.district}: {total_rainfall:.2f} mm")
+            
+            return {
+                'total_rainfall_mm': total_rainfall,
+                'last_update': last_update
+            }
+        
+        except Exception as e:
+            logger.error(f"Error fetching rainfall from Open-Meteo API: {e}")
+            # Fallback to database if API fails
+            result = await self.db.execute(
+                select(
+                    func.sum(WeatherData.rainfall_mm).label('total_rainfall'),
+                    func.max(WeatherData.date).label('last_date')
+                )
+                .where(
+                    WeatherData.village_id == village_id,
+                    WeatherData.date >= start_date,
+                    WeatherData.date <= end_date,
+                    WeatherData.rainfall_mm.isnot(None)
+                )
+            )
+            row = result.first()
+            
+            if not row or row.total_rainfall is None:
+                logger.warning(f"No rainfall data found for {village_id} between {start_date} and {end_date}")
+                total_rainfall = 0.0
+                last_update = None
+            else:
+                total_rainfall = float(row.total_rainfall)
+                last_update = row.last_date
+            
+            return {
+                'total_rainfall_mm': total_rainfall,
+                'last_update': last_update
+            }
+        
+        finally:
+            await weather_service.close()
     
     async def _get_groundwater_data(
         self,
@@ -356,30 +387,49 @@ class WaterBudgetCalculator:
         reference_date: date
     ) -> Dict[str, Any]:
         """
-        Fetch latest groundwater measurement before reference date
+        Fetch latest groundwater measurement from CSV files
         
         Returns:
             Dictionary with depth_m and last_update
         """
-        result = await self.db.execute(
-            select(GroundwaterData)
-            .where(
-                GroundwaterData.village_id == village_id,
-                GroundwaterData.date <= reference_date
-            )
-            .order_by(desc(GroundwaterData.date))
-            .limit(1)
-        )
-        groundwater = result.scalar_one_or_none()
+        from app.services.groundwater_csv_service import get_groundwater_service
         
-        if not groundwater:
-            raise DataNotFoundError(
-                f"No groundwater data found for village {village_id} before {reference_date}"
-            )
+        # Get village to find district
+        village = await self._get_village(village_id)
         
+        # Get groundwater service
+        gw_service = get_groundwater_service()
+        
+        # Get groundwater depth from CSV
+        depth = gw_service.get_groundwater_depth(village.district)
+        
+        if depth is None:
+            # Fallback to database if CSV data not available
+            result = await self.db.execute(
+                select(GroundwaterData)
+                .where(
+                    GroundwaterData.village_id == village_id,
+                    GroundwaterData.date <= reference_date
+                )
+                .order_by(desc(GroundwaterData.date))
+                .limit(1)
+            )
+            groundwater = result.scalar_one_or_none()
+            
+            if not groundwater:
+                raise DataNotFoundError(
+                    f"No groundwater data found for village {village_id} (district: {village.district})"
+                )
+            
+            return {
+                'depth_m': groundwater.depth_meters,
+                'last_update': groundwater.date
+            }
+        
+        # Use CSV data (latest timestamp is 31-12-2025)
         return {
-            'depth_m': groundwater.depth_meters,
-            'last_update': groundwater.date
+            'depth_m': depth,
+            'last_update': date(2025, 12, 31)
         }
     
     def _calculate_rainfall_contribution(

@@ -126,6 +126,11 @@ class Scenario(Base, TimestampMixin):
         back_populates="scenario",
         cascade="all, delete-orphan"
     )
+    conversations: Mapped[list["ConversationHistory"]] = relationship(
+        "ConversationHistory",
+        back_populates="scenario",
+        cascade="all, delete-orphan"
+    )
     
     def __repr__(self) -> str:
         return f"<Scenario(id={self.id}, village_id={self.village_id}, status={self.status})>"

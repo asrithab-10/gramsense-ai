@@ -13,18 +13,85 @@ interface Scenario {
   projected_village_income_lakhs: number
   water_sustainability_score: number
   created_at: string
+  village?: {
+    id: string
+    name: string
+    state: string
+    district: string
+  }
+}
+
+interface Village {
+  id: string
+  name: string
+  state: string
+  district: string
+}
+
+interface WaterBudget {
+  village_id: string
+  village_name: string
+  season: string
+  year: number
+  water_budget_ml: number
+  available_percentage: number
+  rainfall_contribution_ml: number
+  groundwater_storage_ml: number
+  current_groundwater_depth_m: number
+  is_critical: boolean
+  warnings: string[]
 }
 
 export default function Dashboard() {
   const navigate = useNavigate()
   const [scenarios, setScenarios] = useState<Scenario[]>([])
   const [approvedScenarios, setApprovedScenarios] = useState<Scenario[]>([])
+  const [villages, setVillages] = useState<Village[]>([])
+  const [selectedVillage, setSelectedVillage] = useState<string>('all')
+  const [waterBudget, setWaterBudget] = useState<WaterBudget | null>(null)
   const [loading, setLoading] = useState(true)
   const [deleting, setDeleting] = useState<string | null>(null)
 
+  const fetchVillages = async () => {
+    try {
+      const response = await api.get('/villages')
+      setVillages(response.data)
+      // Fetch water budget for first village if available
+      if (response.data.length > 0 && selectedVillage === 'all') {
+        fetchWaterBudget(response.data[0].id)
+      }
+    } catch (err) {
+      console.error('Failed to fetch villages:', err)
+    }
+  }
+
+  const fetchWaterBudget = async (villageId: string) => {
+    try {
+      const response = await api.get(`/villages/${villageId}/water-budget`)
+      setWaterBudget(response.data)
+    } catch (err) {
+      console.error('Failed to fetch water budget:', err)
+      // Set default if fetch fails
+      setWaterBudget({
+        village_id: villageId,
+        village_name: 'Unknown',
+        season: 'kharif',
+        year: new Date().getFullYear(),
+        water_budget_ml: 0,
+        available_percentage: 85,
+        rainfall_contribution_ml: 0,
+        groundwater_storage_ml: 0,
+        current_groundwater_depth_m: 0,
+        is_critical: false,
+        warnings: []
+      })
+    }
+  }
+
   const fetchScenarios = async () => {
     try {
-      const response = await api.get('/scenarios')
+      const params = selectedVillage !== 'all' ? { village_id: selectedVillage } : {}
+      const response = await api.get('/scenarios', { params })
       // Separate approved scenarios from user's scenarios
       const approved = response.data.filter((s: Scenario) => s.status === 'approved')
       const userScenarios = response.data.filter((s: Scenario) => s.status !== 'approved')
@@ -39,8 +106,19 @@ export default function Dashboard() {
   }
 
   useEffect(() => {
-    fetchScenarios()
+    fetchVillages()
   }, [])
+
+  useEffect(() => {
+    fetchScenarios()
+    // Fetch water budget when village selection changes
+    if (selectedVillage !== 'all') {
+      fetchWaterBudget(selectedVillage)
+    } else if (villages.length > 0) {
+      // If "all" is selected, show first village's budget
+      fetchWaterBudget(villages[0].id)
+    }
+  }, [selectedVillage])
 
   const handleDelete = async (scenarioId: string, e: React.MouseEvent) => {
     e.stopPropagation() // Prevent navigation when clicking delete
@@ -69,18 +147,49 @@ export default function Dashboard() {
     <div>
       <div className="flex justify-between items-center mb-6">
         <h2 className="text-3xl font-bold text-gray-900">My Scenarios</h2>
-        <p className="text-gray-600">All villages</p>
+        <div className="flex items-center space-x-3">
+          <label className="text-sm text-gray-600">Filter by village:</label>
+          <select
+            value={selectedVillage}
+            onChange={(e) => setSelectedVillage(e.target.value)}
+            className="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-500"
+          >
+            <option value="all">All Villages</option>
+            {villages.map(village => (
+              <option key={village.id} value={village.id}>
+                {village.name}, {village.district}
+              </option>
+            ))}
+          </select>
+        </div>
       </div>
       
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
         {/* Water Budget Card */}
         <div className="bg-white rounded-lg shadow p-6">
           <h3 className="text-lg font-semibold text-gray-700 mb-2">Water Budget</h3>
-          <div className="text-3xl font-bold text-blue-600 mb-2">85%</div>
-          <p className="text-sm text-gray-500">Available for this season</p>
-          <div className="mt-4 bg-gray-200 rounded-full h-2">
-            <div className="bg-blue-600 h-2 rounded-full" style={{ width: '85%' }}></div>
+          <div className={`text-3xl font-bold mb-2 ${
+            waterBudget?.is_critical ? 'text-red-600' : 'text-blue-600'
+          }`}>
+            {waterBudget ? `${waterBudget.water_budget_ml.toFixed(0)} ML` : '...'}
           </div>
+          <p className="text-sm text-gray-500">
+            {waterBudget ? `${waterBudget.village_name} - Available for this season` : 'Loading...'}
+          </p>
+          <div className="mt-4 space-y-2">
+            <div className="flex justify-between text-xs text-gray-600">
+              <span>Groundwater: {waterBudget?.groundwater_storage_ml.toFixed(0)} ML</span>
+              <span>Depth: {waterBudget?.current_groundwater_depth_m.toFixed(1)} m</span>
+            </div>
+            <div className="flex justify-between text-xs text-gray-600">
+              <span>Rainfall: {waterBudget?.rainfall_contribution_ml.toFixed(0)} ML</span>
+            </div>
+          </div>
+          {waterBudget && waterBudget.warnings.length > 0 && (
+            <div className="mt-2 text-xs text-yellow-600">
+              ⚠ {waterBudget.warnings[0]}
+            </div>
+          )}
         </div>
 
         {/* Scenarios Card */}
@@ -151,6 +260,7 @@ export default function Dashboard() {
                       </span>
                     </div>
                     <p className="text-sm text-gray-600 mt-1">
+                      {scenario.village?.name && `${scenario.village.name}, ${scenario.village.district} • `}
                       {scenario.season} {scenario.year} • Created {new Date(scenario.created_at).toLocaleDateString()}
                     </p>
                   </div>
@@ -221,6 +331,7 @@ export default function Dashboard() {
                       {scenario.name || `Scenario ${scenario.id.slice(0, 8)}`}
                     </h4>
                     <p className="text-sm text-gray-500">
+                      {scenario.village?.name && `${scenario.village.name}, ${scenario.village.district} • `}
                       {scenario.season} {scenario.year} • Created {new Date(scenario.created_at).toLocaleDateString()}
                     </p>
                   </div>

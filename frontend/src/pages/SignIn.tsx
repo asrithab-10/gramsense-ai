@@ -35,13 +35,13 @@ export default function SignIn() {
         {/* Logo and Title */}
         <div className="text-center mb-8">
           <div className="text-6xl mb-4">🌾</div>
-          <h1 className="text-3xl font-bold text-gray-900 mb-2">GramSense AI</h1>
-          <p className="text-gray-600">Village Agricultural Planning System</p>
+          <h1 className="text-3xl font-bold text-gray-900 mb-2">{'GramSense AI'}</h1>
+          <p className="text-gray-600">{'Village Agricultural Planning System'}</p>
         </div>
 
         {/* Sign In Form */}
         <div className="bg-white rounded-lg shadow-lg p-8">
-          <h2 className="text-2xl font-bold text-gray-900 mb-6">Sign In</h2>
+          <h2 className="text-2xl font-bold text-gray-900 mb-6">{'Sign In'}</h2>
           
           <form onSubmit={handleSubmit} className="space-y-6">
             {error && (
@@ -52,7 +52,7 @@ export default function SignIn() {
 
             <div>
               <label htmlFor="phoneNumber" className="block text-sm font-medium text-gray-700 mb-2">
-                Phone Number
+                {'Phone Number'}
               </label>
               <input
                 id="phoneNumber"
@@ -60,14 +60,14 @@ export default function SignIn() {
                 value={phoneNumber}
                 onChange={(e) => setPhoneNumber(e.target.value)}
                 className="w-full px-4 py-3 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-500"
-                placeholder="Enter your phone number"
+                placeholder={'Enter your phone number'}
                 required
               />
             </div>
 
             <div>
               <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-2">
-                Password
+                {'Password'}
               </label>
               <input
                 id="password"
@@ -75,7 +75,7 @@ export default function SignIn() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 className="w-full px-4 py-3 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-500"
-                placeholder="Enter your password"
+                placeholder={'Enter your password'}
                 required
               />
             </div>
@@ -91,18 +91,18 @@ export default function SignIn() {
 
           {/* Demo Credentials */}
           <div className="mt-6 p-4 bg-blue-50 border border-blue-200 rounded-md">
-            <p className="text-sm font-semibold text-blue-900 mb-2">Demo Credentials:</p>
+            <p className="text-sm font-semibold text-blue-900 mb-2">{'Demo Credentials:'}</p>
             <div className="text-xs text-blue-800 space-y-1">
-              <p><strong>Panchayat Member:</strong> 9876543210 / password123</p>
-              <p><strong>Farmer:</strong> 9876543211 / password123</p>
-              <p><strong>Extension Officer:</strong> 9876543212 / password123</p>
+              <p><strong>{'Panchayat Member'}:</strong> 9876543210 / password123</p>
+              <p><strong>{'Farmer'}:</strong> 9876543211 / password123</p>
+              <p><strong>{'Extension Officer'}:</strong> 9876543212 / password123</p>
             </div>
           </div>
         </div>
 
         {/* Footer */}
         <p className="text-center text-sm text-gray-600 mt-6">
-          Empowering villages with data-driven agricultural decisions
+          {'Empowering villages with data-driven agricultural decisions'}
         </p>
       </div>
     </div>

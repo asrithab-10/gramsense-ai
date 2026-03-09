@@ -7,7 +7,9 @@ from app.api.v1.endpoints import (
     scenarios,
     dashboard,
     approval,
-    data_quality
+    data_quality,
+    seed,
+    speech
 )
 
 api_router = APIRouter()
@@ -41,4 +43,16 @@ api_router.include_router(
     data_quality.router,
     prefix="/data-quality",
     tags=["Data Quality"]
+)
+
+api_router.include_router(
+    seed.router,
+    prefix="/admin",
+    tags=["Admin"]
+)
+
+api_router.include_router(
+    speech.router,
+    prefix="/speech",
+    tags=["Speech"]
 )

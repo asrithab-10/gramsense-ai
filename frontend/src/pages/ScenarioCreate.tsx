@@ -128,31 +128,31 @@ export default function ScenarioCreate() {
   if (loadingVillages) {
     return (
       <div className="flex items-center justify-center h-64">
-        <div className="text-gray-600">Loading villages...</div>
+        <div className="text-gray-600">{'Loading villages...'}</div>
       </div>
     )
   }
 
   return (
     <div>
-      <h2 className="text-3xl font-bold text-gray-900 mb-6">Create New Scenario</h2>
+      <h2 className="text-3xl font-bold text-gray-900 mb-6">{'Create New Scenario'}</h2>
       
       {/* Village Info */}
       {selectedVillageData && (
         <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-6">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm text-blue-600 font-medium">Creating scenario for:</p>
+              <p className="text-sm text-blue-600 font-medium">{'Creating scenario for:'}</p>
               <p className="text-lg font-bold text-blue-900">{selectedVillageData.name}, {selectedVillageData.district}</p>
               <p className="text-sm text-blue-700">{selectedVillageData.state}</p>
             </div>
             <div className="text-right">
-              <p className="text-sm text-blue-600 font-medium">Cultivated Area:</p>
-              <p className="text-lg font-bold text-blue-900">{selectedVillageData.cultivated_area_hectares} hectares</p>
+              <p className="text-sm text-blue-600 font-medium">{'Cultivated Area:'}</p>
+              <p className="text-lg font-bold text-blue-900">{selectedVillageData.cultivated_area_hectares} {'hectares'}</p>
             </div>
           </div>
           <p className="text-sm text-blue-700 mt-2">
-            ℹ️ Total crop area cannot exceed {selectedVillageData.cultivated_area_hectares} hectares
+            ℹ️ {'Total crop area cannot exceed'} {selectedVillageData.cultivated_area_hectares} {'hectares'}
           </p>
         </div>
       )}
@@ -168,7 +168,7 @@ export default function ScenarioCreate() {
           {/* Village Selection */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
-              Select Village
+              {'Select Village'}
             </label>
             <select
               value={selectedVillage}
@@ -187,14 +187,14 @@ export default function ScenarioCreate() {
           {/* Scenario Name */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
-              Scenario Name
+              {'Scenario Name'}
             </label>
             <input
               type="text"
               value={scenarioName}
               onChange={(e) => setScenarioName(e.target.value)}
               className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-500"
-              placeholder="e.g., Rice & Wheat Mix 2024"
+              placeholder={'e.g., Rice & Wheat Mix 2024'}
               required
             />
           </div>
@@ -202,22 +202,22 @@ export default function ScenarioCreate() {
           {/* Season */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
-              Season
+              {'Season'}
             </label>
             <select 
               value={season}
               onChange={(e) => setSeason(e.target.value)}
               className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-500"
             >
-              <option value="kharif">Kharif (Monsoon)</option>
-              <option value="rabi">Rabi (Winter)</option>
+              <option value="kharif">{'Kharif (Monsoon)'}</option>
+              <option value="rabi">{'Rabi (Winter)'}</option>
             </select>
           </div>
 
           {/* Crop Allocations */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
-              Crop Allocations
+              {'Crop Allocations'}
             </label>
             <div className="space-y-3">
               {cropAllocations.map((allocation, index) => (
@@ -234,7 +234,7 @@ export default function ScenarioCreate() {
                   <input
                     type="number"
                     value={allocation.area_hectares || ''}
-                    onChange={(e) => updateArea(index, parseFloat(e.target.value) || 0)}
+                    onChange={(e) => updateArea(index, parseFloat(e.target.value))}
                     placeholder="Area (ha)"
                     className="w-32 px-3 py-2 border border-gray-300 rounded-md"
                     min="0"
@@ -247,7 +247,7 @@ export default function ScenarioCreate() {
                     disabled={cropAllocations.length === 1}
                     className="px-4 py-2 bg-red-100 text-red-700 rounded-md hover:bg-red-200 disabled:opacity-50 disabled:cursor-not-allowed"
                   >
-                    Remove
+                    {'Remove'}
                   </button>
                 </div>
               ))}
@@ -257,10 +257,10 @@ export default function ScenarioCreate() {
               onClick={addCrop}
               className="mt-3 px-4 py-2 bg-primary-100 text-primary-700 rounded-md hover:bg-primary-200"
             >
-              + Add Crop
+              + {'Add Crop'}
             </button>
             <div className="mt-2 text-sm text-gray-600">
-              Total Area: {totalArea.toFixed(2)} ha
+              {'Total Area'}: {totalArea.toFixed(2)} {'ha'}
             </div>
           </div>
 
@@ -278,7 +278,7 @@ export default function ScenarioCreate() {
               onClick={() => navigate('/')}
               className="px-6 py-2 bg-gray-200 text-gray-700 rounded-md hover:bg-gray-300"
             >
-              Cancel
+              {'Cancel'}
             </button>
           </div>
         </form>

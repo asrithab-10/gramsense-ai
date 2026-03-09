@@ -13,8 +13,8 @@ from ..models.base import Base
 
 
 # Create async engine
-if settings.is_development:
-    # For SQLite in development, use NullPool without pool settings
+if "sqlite" in settings.database_url.lower():
+    # For SQLite, use NullPool without pool settings
     engine: AsyncEngine = create_async_engine(
         settings.database_url,
         echo=settings.debug,

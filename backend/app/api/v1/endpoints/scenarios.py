@@ -31,31 +31,39 @@ router = APIRouter()
 @router.get("/", response_model=List[ScenarioResponse])
 async def list_scenarios(
     db: AsyncSession = Depends(get_db),
+    village_id: str = None,
     limit: int = 50
 ):
     """List all scenarios.
     
     Args:
         db: Database session
+        village_id: Optional village ID to filter scenarios
         limit: Maximum number of scenarios to return
         
     Returns:
         List of scenarios
     """
-    logger.info("Listing scenarios")
+    logger.info(f"Listing scenarios (village_id={village_id})")
     
     from sqlalchemy.orm import selectinload
     
-    result = await db.execute(
-        select(Scenario)
-        .options(selectinload(Scenario.crop_allocations))
-        .order_by(Scenario.created_at.desc())
-        .limit(limit)
+    query = select(Scenario).options(
+        selectinload(Scenario.crop_allocations),
+        selectinload(Scenario.village)
     )
+    
+    # Filter by village if provided
+    if village_id:
+        query = query.where(Scenario.village_id == village_id)
+    
+    query = query.order_by(Scenario.created_at.desc()).limit(limit)
+    
+    result = await db.execute(query)
     scenarios = result.scalars().all()
     
     # Manually construct responses to avoid detached instance issues
-    from app.api.v1.schemas.scenario import ScenarioResponse, CropAllocationResponse
+    from app.api.v1.schemas.scenario import ScenarioResponse, CropAllocationResponse, VillageInfo
     
     return [
         ScenarioResponse(
@@ -67,6 +75,12 @@ async def list_scenarios(
             season=scenario.season,
             year=scenario.year,
             status=scenario.status,
+            village=VillageInfo(
+                id=scenario.village.id,
+                name=scenario.village.name,
+                state=scenario.village.state,
+                district=scenario.village.district
+            ) if scenario.village else None,
             total_water_consumption_ml=scenario.total_water_consumption_ml,
             water_budget_ml=scenario.water_budget_ml,
             water_sustainability_score=scenario.water_sustainability_score,
@@ -120,117 +134,134 @@ async def create_scenario(
     Returns:
         Created scenario
     """
-    logger.info(f"Creating scenario for village_id={scenario_data.village_id}")
-    
-    # Verify village exists
-    village_result = await db.execute(
-        select(Village).where(Village.id == scenario_data.village_id)
-    )
-    village = village_result.scalar_one_or_none()
-    
-    if not village:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Village {scenario_data.village_id} not found"
+    try:
+        logger.info(f"Creating scenario for village_id={scenario_data.village_id}")
+        
+        # Verify village exists
+        village_result = await db.execute(
+            select(Village).where(Village.id == scenario_data.village_id)
         )
-    
-    # Validate total area doesn't exceed village cultivated area
-    total_area = sum(alloc.area_hectares for alloc in scenario_data.crop_allocations)
-    if total_area > village.cultivated_area_hectares:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Total crop area ({total_area:.2f} ha) cannot exceed village cultivated area ({village.cultivated_area_hectares:.2f} ha)"
-        )
-    
-    # Create scenario
-    scenario_id = f"scn_{uuid.uuid4().hex[:12]}"
-    scenario = Scenario(
-        id=scenario_id,
-        village_id=scenario_data.village_id,
-        creator_id=scenario_data.creator_id,
-        name=scenario_data.name,
-        description=scenario_data.description,
-        season=scenario_data.season,
-        year=scenario_data.year,
-        status=ScenarioStatus.DRAFT,
-        projected_village_income_lakhs=0.0,
-        is_water_warning=False,
-    )
-    
-    db.add(scenario)
-    
-    # Create crop allocations
-    allocations = []
-    for alloc_data in scenario_data.crop_allocations:
-        allocation = CropAllocation(
-            scenario_id=scenario_id,
-            crop_id=alloc_data.crop_id,
-            crop_name=alloc_data.crop_name,
-            area_hectares=alloc_data.area_hectares,
-            predicted_yield_tons=0.0,
-            predicted_water_consumption_ml=0.0,
-            predicted_income_lakhs=0.0,
-            labor_person_days=0.0,
-        )
-        db.add(allocation)
-        allocations.append(allocation)
-    
-    await db.commit()
-    
-    # Refresh to get the latest state
-    await db.refresh(scenario)
-    for allocation in allocations:
-        await db.refresh(allocation)
-    
-    logger.info(f"Scenario created: {scenario_id}")
-    
-    # Manually construct response to avoid detached instance issues
-    from app.api.v1.schemas.scenario import ScenarioResponse, CropAllocationResponse
-    
-    return ScenarioResponse(
-        id=scenario.id,
-        village_id=scenario.village_id,
-        creator_id=scenario.creator_id,
-        name=scenario.name,
-        description=scenario.description,
-        season=scenario.season,
-        year=scenario.year,
-        status=scenario.status,
-        total_water_consumption_ml=scenario.total_water_consumption_ml,
-        water_budget_ml=scenario.water_budget_ml,
-        water_sustainability_score=scenario.water_sustainability_score,
-        is_water_warning=scenario.is_water_warning,
-        water_warning_message=scenario.water_warning_message,
-        expected_yields=scenario.expected_yields,
-        projected_village_income_lakhs=scenario.projected_village_income_lakhs,
-        end_season_groundwater_depth_m=scenario.end_season_groundwater_depth_m,
-        livelihood_impacts=scenario.livelihood_impacts,
-        community_resilience_score=scenario.community_resilience_score,
-        crop_diversity_index=scenario.crop_diversity_index,
-        gini_coefficient=scenario.gini_coefficient,
-        environmental_sustainability_score=scenario.environmental_sustainability_score,
-        confidence_scores=scenario.confidence_scores,
-        data_sources=scenario.data_sources,
-        model_versions=scenario.model_versions,
-        explanation_text=scenario.explanation_text,
-        top_factors=scenario.top_factors,
-        badges=scenario.badges,
-        created_at=scenario.created_at,
-        updated_at=scenario.updated_at,
-        crop_allocations=[
-            CropAllocationResponse(
-                id=alloc.id,
-                crop_id=alloc.crop_id,
-                crop_name=alloc.crop_name,
-                area_hectares=alloc.area_hectares,
-                predicted_yield_tons=alloc.predicted_yield_tons,
-                predicted_water_consumption_ml=alloc.predicted_water_consumption_ml,
-                predicted_income_lakhs=alloc.predicted_income_lakhs,
-                labor_person_days=alloc.labor_person_days
+        village = village_result.scalar_one_or_none()
+        
+        if not village:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Village {scenario_data.village_id} not found"
             )
-            for alloc in allocations
-        ]
-    )
+        
+        # Validate total area doesn't exceed village cultivated area
+        total_area = sum(alloc.area_hectares for alloc in scenario_data.crop_allocations)
+        if total_area > village.cultivated_area_hectares:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Total crop area ({total_area:.2f} ha) cannot exceed village cultivated area ({village.cultivated_area_hectares:.2f} ha)"
+            )
+        
+        # Create scenario
+        scenario_id = f"scn_{uuid.uuid4().hex[:12]}"
+        scenario = Scenario(
+            id=scenario_id,
+            village_id=scenario_data.village_id,
+            creator_id=scenario_data.creator_id,
+            name=scenario_data.name,
+            description=scenario_data.description,
+            season=scenario_data.season,
+            year=scenario_data.year,
+            status=ScenarioStatus.DRAFT,
+            projected_village_income_lakhs=0.0,
+            is_water_warning=False,
+        )
+        
+        db.add(scenario)
+        await db.flush()  # Flush to get the scenario ID
+        
+        # Create crop allocations
+        for alloc_data in scenario_data.crop_allocations:
+            allocation = CropAllocation(
+                scenario_id=scenario_id,
+                crop_id=alloc_data.crop_id,
+                crop_name=alloc_data.crop_name,
+                area_hectares=alloc_data.area_hectares,
+                predicted_yield_tons=0.0,
+                predicted_water_consumption_ml=0.0,
+                predicted_income_lakhs=0.0,
+                labor_person_days=0.0,
+            )
+            db.add(allocation)
+        
+        await db.commit()
+        await db.refresh(scenario)
+        
+        logger.info(f"Scenario created: {scenario_id}")
+        
+        # Manually construct response to avoid detached instance issues
+        from app.api.v1.schemas.scenario import ScenarioResponse, CropAllocationResponse, VillageInfo
+        
+        # Fetch crop allocations
+        crop_allocs_result = await db.execute(
+            select(CropAllocation).where(CropAllocation.scenario_id == scenario_id)
+        )
+        crop_allocs = crop_allocs_result.scalars().all()
+        
+        return ScenarioResponse(
+            id=scenario.id,
+            village_id=scenario.village_id,
+            creator_id=scenario.creator_id,
+            name=scenario.name,
+            description=scenario.description,
+            season=scenario.season,
+            year=scenario.year,
+            status=scenario.status,
+            village=VillageInfo(
+                id=village.id,
+                name=village.name,
+                state=village.state,
+                district=village.district
+            ),
+            total_water_consumption_ml=scenario.total_water_consumption_ml,
+            water_budget_ml=scenario.water_budget_ml,
+            water_sustainability_score=scenario.water_sustainability_score,
+            is_water_warning=scenario.is_water_warning,
+            water_warning_message=scenario.water_warning_message,
+            expected_yields=scenario.expected_yields,
+            projected_village_income_lakhs=scenario.projected_village_income_lakhs,
+            end_season_groundwater_depth_m=scenario.end_season_groundwater_depth_m,
+            livelihood_impacts=scenario.livelihood_impacts,
+            community_resilience_score=scenario.community_resilience_score,
+            crop_diversity_index=scenario.crop_diversity_index,
+            gini_coefficient=scenario.gini_coefficient,
+            environmental_sustainability_score=scenario.environmental_sustainability_score,
+            confidence_scores=scenario.confidence_scores,
+            data_sources=scenario.data_sources,
+            model_versions=scenario.model_versions,
+            explanation_text=scenario.explanation_text,
+            top_factors=scenario.top_factors,
+            badges=scenario.badges,
+            created_at=scenario.created_at,
+            updated_at=scenario.updated_at,
+            crop_allocations=[
+                CropAllocationResponse(
+                    id=alloc.id,
+                    crop_id=alloc.crop_id,
+                    crop_name=alloc.crop_name,
+                    area_hectares=alloc.area_hectares,
+                    predicted_yield_tons=alloc.predicted_yield_tons,
+                    predicted_water_consumption_ml=alloc.predicted_water_consumption_ml,
+                    predicted_income_lakhs=alloc.predicted_income_lakhs,
+                    labor_person_days=alloc.labor_person_days
+                )
+                for alloc in crop_allocs
+            ]
+        )
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error creating scenario: {str(e)}", exc_info=True)
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to create scenario: {str(e)}"
+        )
 
 
 @router.get("/{scenario_id}", response_model=ScenarioResponse)
@@ -254,7 +285,10 @@ async def get_scenario(
     result = await db.execute(
         select(Scenario)
         .where(Scenario.id == scenario_id)
-        .options(selectinload(Scenario.crop_allocations))
+        .options(
+            selectinload(Scenario.crop_allocations),
+            selectinload(Scenario.village)
+        )
     )
     scenario = result.scalar_one_or_none()
     
@@ -265,7 +299,7 @@ async def get_scenario(
         )
     
     # Manually construct response to avoid detached instance issues
-    from app.api.v1.schemas.scenario import ScenarioResponse, CropAllocationResponse
+    from app.api.v1.schemas.scenario import ScenarioResponse, CropAllocationResponse, VillageInfo
     
     return ScenarioResponse(
         id=scenario.id,
@@ -276,6 +310,12 @@ async def get_scenario(
         season=scenario.season,
         year=scenario.year,
         status=scenario.status,
+        village=VillageInfo(
+            id=scenario.village.id,
+            name=scenario.village.name,
+            state=scenario.village.state,
+            district=scenario.village.district
+        ) if scenario.village else None,
         total_water_consumption_ml=scenario.total_water_consumption_ml,
         water_budget_ml=scenario.water_budget_ml,
         water_sustainability_score=scenario.water_sustainability_score,

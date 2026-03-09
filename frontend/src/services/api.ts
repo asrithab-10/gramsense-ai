@@ -12,6 +12,24 @@ const api = axios.create({
 // Request interceptor for adding auth token
 api.interceptors.request.use(
   (config) => {
+    // Only add trailing slash to collection endpoints (ending with plural nouns)
+    // Don't add to detail endpoints (containing IDs) or endpoints that already have trailing slash
+    if (config.url && !config.url.endsWith('/')) {
+      // Check if URL looks like a collection endpoint (e.g., /scenarios, /villages)
+      // vs detail endpoint (e.g., /scenarios/scn_123, /scenarios/scn_123/simulate)
+      const urlParts = config.url.split('/')
+      const lastPart = urlParts[urlParts.length - 1]
+      
+      // Add trailing slash only if:
+      // 1. Last part is a plural noun (collection endpoint)
+      // 2. OR it's an empty string after a slash
+      const isCollectionEndpoint = ['scenarios', 'villages', 'users', 'approvals'].includes(lastPart)
+      
+      if (isCollectionEndpoint) {
+        config.url = config.url + '/'
+      }
+    }
+    
     // TODO: Add JWT token from auth context
     // const token = localStorage.getItem('token')
     // if (token) {

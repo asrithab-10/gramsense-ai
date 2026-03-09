@@ -10,6 +10,8 @@ from .notification import Notification
 from .weather_data import WeatherData
 from .price_data import PriceData
 from .groundwater_data import GroundwaterData
+from .conversation_history import ConversationHistory, ConversationMessage
+from .voice_preference import VoicePreference
 
 __all__ = [
     "Base",
@@ -26,4 +28,7 @@ __all__ = [
     "WeatherData",
     "PriceData",
     "GroundwaterData",
+    "ConversationHistory",
+    "ConversationMessage",
+    "VoicePreference",
 ]
